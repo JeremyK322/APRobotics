@@ -165,6 +165,10 @@ for layer_name in LAYER_COLORS.keys():
     layer_visibility[layer_name] = st.sidebar.checkbox(layer_name, value=True)
 
 st.sidebar.markdown("---")
+st.sidebar.header("Base Map Settings")
+uploaded_image = st.sidebar.file_uploader("Upload custom base image", type=["jpg", "jpeg", "png"])
+
+st.sidebar.markdown("---")
 st.sidebar.header("Compliance Check")
 selected_feature_name = st.sidebar.selectbox("Check a feature", [f["name"] for f in FEATURES], key="compliance_feature")
 
@@ -186,15 +190,29 @@ st.sidebar.markdown(
 st.sidebar.markdown("---")
 st.sidebar.subheader("Export")
 
-image_path = "moon_base.jpg"
-if not os.path.exists(image_path):
-    image_path = "moon_fallback.png"
-    if not os.path.exists(image_path):
-        generate_fallback_image(image_path)
+if uploaded_image is not None:
+    image_source = Image.open(uploaded_image)
+elif os.path.exists("moon_base.jpg"):
+    image_source = "moon_base.jpg"
+else:
+    fallback_path = "moon_fallback.png"
+    if not os.path.exists(fallback_path):
+        generate_fallback_image(fallback_path)
+    image_source = fallback_path
 
-m = folium.Map(location=[0, 0], zoom_start=2, tiles=None, crs='EPSG4326', width='100%', height='600px')
+m = folium.Map(
+    location=[0, 0],
+    zoom_start=2,
+    min_zoom=2,
+    max_bounds=True,
+    tiles=None,
+    crs='EPSG4326',
+    width='100%',
+    height='600px'
+)
+
 folium.raster_layers.ImageOverlay(
-    image=image_path,
+    image=image_source,
     bounds=[[-90, -180], [90, 180]]
 ).add_to(m)
 
