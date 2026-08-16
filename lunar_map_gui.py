@@ -5,6 +5,7 @@ import json
 import os
 from PIL import Image, ImageDraw
 import folium
+from folium.plugins import Draw
 import streamlit as st
 
 def generate_fallback_image(filepath="moon_fallback.png"):
@@ -165,8 +166,12 @@ for layer_name in LAYER_COLORS.keys():
     layer_visibility[layer_name] = st.sidebar.checkbox(layer_name, value=True)
 
 st.sidebar.markdown("---")
-st.sidebar.header("Base Map Settings")
-uploaded_image = st.sidebar.file_uploader("Upload custom base image", type=["jpg", "jpeg", "png"])
+with st.sidebar.expander("Base Map Image Upload"):
+    uploaded_image = st.file_uploader("Upload custom base image", type=["jpg", "jpeg", "png"])
+
+with st.sidebar.expander("Create Layer / Draw Feature"):
+    st.write("Use the drawing toolbar on the map to click and create polygons or markers.")
+    target_layer_for_draw = st.selectbox("Select target layer for new shapes", list(LAYER_COLORS.keys()))
 
 st.sidebar.markdown("---")
 st.sidebar.header("Compliance Check")
@@ -191,7 +196,10 @@ st.sidebar.markdown("---")
 st.sidebar.subheader("Export")
 
 if uploaded_image is not None:
-    image_source = Image.open(uploaded_image)
+    custom_path = "uploaded_custom_base.png"
+    img = Image.open(uploaded_image)
+    img.save(custom_path)
+    image_source = custom_path
 elif os.path.exists("moon_base.jpg"):
     image_source = "moon_base.jpg"
 else:
@@ -215,6 +223,30 @@ folium.raster_layers.ImageOverlay(
     image=image_source,
     bounds=[[-90, -180], [90, 180]]
 ).add_to(m)
+
+# Add drawing controls so users can create shapes on the map
+Draw(
+    draw_options={
+        "polyline": False,
+        "polygon": True,
+        "circle": True,
+        "rectangle": True,
+        "marker": True,
+        "circlemarker": False
+    },
+    edit_options={"edit": True, "remove": True}
+).add_to(m)
+
+# Inject SVG CSS filter for soft blurred edges on rendered shapes
+blur_css = """
+<style>
+.leaflet-overlay-pane path {
+    filter: drop-shadow(0px 0px 4px rgba(0,0,0,0.5)) blur(1px);
+    transition: filter 0.3s ease;
+}
+</style>
+"""
+m.get_root().html.add_child(folium.Element(blur_css))
 
 feature_groups = {}
 for layer_name in LAYER_COLORS.keys():
