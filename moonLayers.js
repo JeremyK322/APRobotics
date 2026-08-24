@@ -61,6 +61,7 @@ export const FEATURES = [
   { id: 'change_3', name: "Chang'e 3 / Yutu", lat: 44.12, lon: -19.51, radius_km: 10, tags: ['landing', 'heritage'] },
   { id: 'change_4', name: "Chang'e 4 / Yutu-2 (Far Side)", lat: -45.46, lon: 177.59, radius_km: 10, tags: ['landing', 'heritage', 'political'] },
   { id: 'change_5', name: "Chang'e 5", lat: 43.06, lon: -51.92, radius_km: 10, tags: ['landing', 'heritage'] },
+  { id: 'blue_ghost_1', name: 'Blue Ghost Mission 1 (Firefly)', lat: 18.56, lon: 61.81, radius_km: 10, tags: ['landing', 'active'] },
   { id: 'chandrayaan3', name: 'Chandrayaan-3 / Vikram', lat: -69.37, lon: 32.32, radius_km: 10, tags: ['landing', 'heritage', 'political', 'active'] },
   { id: 'slim', name: 'SLIM (Japan)', lat: -13.32, lon: 25.25, radius_km: 10, tags: ['landing', 'heritage', 'active'] },
   { id: 'im1_odysseus', name: 'IM-1 Odysseus', lat: -80.13, lon: 1.44, radius_km: 10, tags: ['landing', 'heritage', 'active'] },
@@ -74,6 +75,8 @@ export const FEATURES = [
   { id: 'lcross', name: 'LCROSS (Cabeus)', lat: -84.72, lon: -49.36, radius_km: 10, tags: ['impact', 'water_ice', 'science_interest'] },
   { id: 'chandrayaan2_crash', name: 'Chandrayaan-2 Vikram crash', lat: -70.88, lon: 22.78, radius_km: 10, tags: ['impact'] },
   { id: 'luna_25_crash', name: 'Luna 25 crash', lat: -69.55, lon: 61.4, radius_km: 10, tags: ['impact'] },
+  { id: 'hakuto_r_crash', name: 'Hakuto-R M1 crash', lat: 47.58, lon: 44.09, radius_km: 10, tags: ['impact'] },
+  { id: 'peregrine_impact', name: 'Peregrine Mission 1', lat: 35.2, lon: -30.5, radius_km: 10, tags: ['impact'] },
 
   // ============================================================
   // WATER ICE / PSRs (key south-polar craters)

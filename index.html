@@ -719,8 +719,10 @@
                         blending: THREE.AdditiveBlending,
                     });
                     const mesh = new THREE.Mesh(geo, mat);
-                    mesh.rotation.x = -Math.PI / 2;
-                    mesh.rotation.y = Math.PI;
+                    const hLat = geom.lat ?? 0;
+                    const hLon = geom.lon ?? 180;
+                    const targetNormal = latLonToPosition(hLat, hLon, 1).normalize();
+                    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), targetNormal);
                     object = mesh;
                 }
                 else if (type === 'orbit') {
@@ -1063,7 +1065,11 @@
                 let overlaps = false;
 
                 if (type === 'hemisphere') {
-                    if (Math.abs(lon) > 80) {
+                    const hLat = geom.lat ?? 0;
+                    const hLon = geom.lon ?? 180;
+                    const hPos = latLonToPosition(hLat, hLon, 1);
+                    const curPos = latLonToPosition(lat, lon, 1);
+                    if (hPos.dot(curPos) > 0) {
                         overlaps = true;
                     }
                 } else {
