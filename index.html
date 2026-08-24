@@ -605,7 +605,6 @@
         // Curved spherical cap disc geometry helper
         function createCurvedDiscGeometry(radiusKm, sphereRadius = 1.002) {
             const theta = radiusKm / MOON_RADIUS_KM;
-            // SphereGeometry(radius, widthSegments, heightSegments, phiStart, phiLength, thetaStart, thetaLength)
             const segments = Math.max(16, Math.min(64, Math.floor(theta * 60)));
             const geo = new THREE.SphereGeometry(
                 sphereRadius,
@@ -619,24 +618,45 @@
             return geo;
         }
 
+        // Helper to build a 3D satellite mesh
+        function createSatelliteMesh(colorHex = '#88ccff') {
+            const group = new THREE.Group();
+            const busMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const busMesh = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.02), busMat);
+            group.add(busMesh);
+
+            const panelMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(colorHex) });
+            const panelMesh = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.003, 0.015), panelMat);
+            group.add(panelMesh);
+
+            return group;
+        }
+
         // ---- Feature rendering ----
         const featureObjects = {};
         const allGlowMeshes = [];
         const allLabels = [];
+        const satelliteList = [];
 
         function buildLayers() {
             for (const key in featureObjects) {
                 const entry = featureObjects[key];
                 if (currentMoon) currentMoon.remove(entry.object);
                 if (entry.label) currentMoon.remove(entry.label);
+                if (entry.satellite) {
+                    currentMoon.remove(entry.satellite.group);
+                    if (entry.satellite.label) currentMoon.remove(entry.satellite.label);
+                }
             }
             for (const key in featureObjects) delete featureObjects[key];
             allGlowMeshes.length = 0;
             allLabels.length = 0;
+            satelliteList.length = 0;
 
             for (const feature of FEATURES) {
                 let object = null;
                 let labelSprite = null;
+                let satelliteObj = null;
                 const geom = feature.geometry;
                 const type = geom ? geom.type : 'point';
                 const color = '#ff5555';
@@ -743,6 +763,33 @@
                     const line = new THREE.Line(orbitGeo, mat);
                     if (isDashed) line.computeLineDistances();
                     object = line;
+
+                    // Create orbiting satellite if requested
+                    if (geom.has_satellite) {
+                        const satGroup = createSatelliteMesh(geom.color || '#88ccff');
+                        const satName = geom.satellite_name || feature.name;
+                        const labelTex = createLabelTexture(satName, 26);
+                        const labelMat = new THREE.SpriteMaterial({
+                            map: labelTex,
+                            transparent: true,
+                            depthTest: false,
+                            depthWrite: false,
+                            opacity: 1.0,
+                            sizeAttenuation: true,
+                        });
+                        const satLabel = new THREE.Sprite(labelMat);
+
+                        satelliteObj = {
+                            group: satGroup,
+                            label: satLabel,
+                            radius3D: radius3D,
+                            inclinationRad: inclination,
+                            angle: Math.random() * Math.PI * 2,
+                            speed: geom.speed || 0.2,
+                            parentObject: object
+                        };
+                        satelliteList.push(satelliteObj);
+                    }
                 }
 
                 if (object) {
@@ -754,13 +801,22 @@
                         tags: feature.tags || [],
                         type: type,
                         label: labelSprite || null,
+                        satellite: satelliteObj || null
                     };
                     if (currentMoon) {
                         currentMoon.add(object);
                         if (labelSprite) currentMoon.add(labelSprite);
+                        if (satelliteObj) {
+                            currentMoon.add(satelliteObj.group);
+                            currentMoon.add(satelliteObj.label);
+                        }
                     }
                     object.visible = false;
                     if (labelSprite) labelSprite.visible = false;
+                    if (satelliteObj) {
+                        satelliteObj.group.visible = false;
+                        satelliteObj.label.visible = false;
+                    }
                 }
             }
 
@@ -932,6 +988,10 @@
                     const entry = featureObjects[key];
                     entry.object.visible = false;
                     if (entry.label) entry.label.visible = false;
+                    if (entry.satellite) {
+                        entry.satellite.group.visible = false;
+                        entry.satellite.label.visible = false;
+                    }
                 }
                 return;
             }
@@ -960,6 +1020,10 @@
                 if (matchingLayers.length > 0) {
                     entry.object.visible = true;
                     if (entry.label) entry.label.visible = true;
+                    if (entry.satellite) {
+                        entry.satellite.group.visible = true;
+                        entry.satellite.label.visible = true;
+                    }
 
                     const primaryKey = matchingLayers[0];
                     const color = LAYER_DEFS[primaryKey].color || '#ff5555';
@@ -975,6 +1039,10 @@
                 } else {
                     entry.object.visible = false;
                     if (entry.label) entry.label.visible = false;
+                    if (entry.satellite) {
+                        entry.satellite.group.visible = false;
+                        entry.satellite.label.visible = false;
+                    }
                 }
             }
             updateGlobalToggle();
@@ -1099,6 +1167,10 @@
                         const entry = featureObjects[key];
                         currentMoon.add(entry.object);
                         if (entry.label) currentMoon.add(entry.label);
+                        if (entry.satellite) {
+                            currentMoon.add(entry.satellite.group);
+                            currentMoon.add(entry.satellite.label);
+                        }
                     }
                     showMessage('Moon loaded', 'success');
                     setTimeout(() => showMessage('', 'hidden'), 2500);
@@ -1204,8 +1276,11 @@
         buildLayers();
 
         // ---- Animation loop ----
+        let clock = new THREE.Clock();
+
         function animate() {
             requestAnimationFrame(animate);
+            const delta = clock.getDelta();
             controls.update();
 
             const cameraWorldPos = camera.position;
@@ -1235,6 +1310,45 @@
                     } else {
                         entry.label.material.opacity = 0;
                     }
+                }
+            }
+
+            // ---- Satellite animation & scaling ----
+            for (const sat of satelliteList) {
+                if (sat.parentObject.visible) {
+                    sat.group.visible = true;
+                    sat.label.visible = showLabels;
+
+                    sat.angle += delta * sat.speed;
+                    const r = sat.radius3D;
+                    const inc = sat.inclinationRad;
+                    const cosI = Math.cos(inc);
+                    const sinI = Math.sin(inc);
+
+                    const x = r * Math.cos(sat.angle);
+                    const y = r * Math.sin(sat.angle) * cosI;
+                    const z = r * Math.sin(sat.angle) * sinI;
+
+                    sat.group.position.set(x, y, z);
+                    sat.group.rotation.y += delta;
+
+                    // Scale satellite down when zoomed in close so it doesn't obscure surface features
+                    const satZoomScale = Math.max(0.25, Math.min(1.0, (dist - 1.05) / 2.5));
+                    sat.group.scale.setScalar(satZoomScale);
+
+                    // Position and scale satellite label
+                    const satWorldPos = new THREE.Vector3();
+                    sat.group.getWorldPosition(satWorldPos);
+                    const labelOffset = satWorldPos.clone().normalize().multiplyScalar(0.05 * satZoomScale);
+                    sat.label.position.copy(satWorldPos).add(labelOffset);
+
+                    const satLabelDist = cameraWorldPos.distanceTo(sat.label.position);
+                    const satLabelScaleY = Math.max(0.015, 0.05 * satLabelDist * satZoomScale);
+                    const satLabelScaleX = satLabelScaleY * 3.5;
+                    sat.label.scale.set(satLabelScaleX, satLabelScaleY, 1);
+                } else {
+                    sat.group.visible = false;
+                    sat.label.visible = false;
                 }
             }
 
